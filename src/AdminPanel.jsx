@@ -3,7 +3,7 @@ import { getUser, login, logout } from '@netlify/identity';
 import { ArrowLeft, LogOut, Plus, Pencil, Trash2, ImagePlus, Package, RefreshCw } from 'lucide-react';
 import './admin.css';
 
-const CATEGORIES = ['Perfumes', 'Maquiagem', 'Acessórios', 'Cabelos', 'Skincare', 'Bolsas'];
+const CATEGORIES = ['Perfumes', 'Maquiagem', 'Acessórios', 'Cabelos', 'Skincare', 'Bolsas', 'Cama e Banho'];
 
 export default function AdminPanel() {
   const [email, setEmail] = useState('rozivaldofarias617@gmail.com');
