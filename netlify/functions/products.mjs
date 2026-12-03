@@ -1,10 +1,9 @@
 import { getUser } from '@netlify/identity';
 import { getStore } from '@netlify/blobs';
 
-const store = getStore({ name: 'vellora-catalogo', consistency: 'strong' });
 const key = 'products.json';
 
-async function readProducts() {
+async function readProducts(store) {
   const data = await store.get(key, { type: 'json' });
   return Array.isArray(data) ? data : [];
 }
@@ -18,12 +17,14 @@ async function requireAdmin() {
 
 export default async (req) => {
   try {
-    if (req.method === 'GET') return Response.json({ products: await readProducts() });
+    // Create the store per invocation so a warm function does not retain an expired Blobs token.
+    const store = getStore({ name: 'vellora-catalogo', consistency: 'strong' });
+    if (req.method === 'GET') return Response.json({ products: await readProducts(store) });
 
     const auth = await requireAdmin();
     if (auth.response) return auth.response;
 
-    const products = await readProducts();
+    const products = await readProducts(store);
     if (req.method === 'POST') {
       const body = await req.json();
       if (!body.name?.trim() || !body.category || !Number.isFinite(Number(body.price)) || Number(body.price) < 0) {
