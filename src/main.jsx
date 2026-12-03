@@ -67,6 +67,61 @@ function App() {
     return matchesCategory && matchesSearch;
   }), [category, search]);
 
+  if (inviteStatus !== 'none') {
+    return (
+      <main className="invite-screen">
+        <section className="invite-card">
+          <a className="brand invite-brand" href="/" aria-label="VELLORA">
+            <span className="brand-symbol">V</span>
+            <span className="brand-word">VELLORA<small>SEU ENCANTO, SEU ESTILO.</small></span>
+          </a>
+          {inviteStatus === 'checking' && (
+            <>
+              <h1>Verificando convite</h1>
+              <p>Aguarde enquanto confirmamos seu convite de acesso.</p>
+            </>
+          )}
+          {inviteStatus === 'ready' && (
+            <>
+              <h1>Crie sua senha</h1>
+              <p>Seu convite foi reconhecido. Escolha uma senha para ativar sua conta de acesso à VELLORA.</p>
+              <form onSubmit={finishInvite}>
+                <label>Nova senha
+                  <input type="password" autoComplete="new-password" minLength="8" value={invitePassword} onChange={(e) => setInvitePassword(e.target.value)} required />
+                </label>
+                <label>Confirme sua senha
+                  <input type="password" autoComplete="new-password" minLength="8" value={invitePasswordConfirm} onChange={(e) => setInvitePasswordConfirm(e.target.value)} required />
+                </label>
+                {inviteMessage && <p className="invite-error" role="alert">{inviteMessage}</p>}
+                <button className="primary-button" type="submit">Ativar minha conta <ArrowRight size={17}/></button>
+              </form>
+            </>
+          )}
+          {inviteStatus === 'saving' && (
+            <>
+              <h1>Ativando sua conta</h1>
+              <p>Aguarde. Estamos concluindo a ativação do seu acesso.</p>
+            </>
+          )}
+          {inviteStatus === 'done' && (
+            <>
+              <h1>Conta ativada!</h1>
+              <p>{inviteMessage}</p>
+              <a className="primary-button" href="/">Voltar para a VELLORA <ArrowRight size={17}/></a>
+            </>
+          )}
+          {inviteStatus === 'error' && (
+            <>
+              <h1>Não foi possível validar</h1>
+              <p>{inviteMessage}</p>
+              <a className="primary-button" href="/">Voltar para a loja <ArrowRight size={17}/></a>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <div className="site-shell">
       <div className="announcement">UM TOQUE DE BELEZA PARA TODOS OS DIAS <span>✦</span> ENTREGA GRÁTIS*</div>
