@@ -3,6 +3,7 @@ import { acceptInvite, handleAuthCallback } from '@netlify/identity';
 import { createRoot } from 'react-dom/client';
 import { Search, ShoppingBag, Menu, ArrowRight, Sparkles, Heart, Instagram, MessageCircle, X } from 'lucide-react';
 import './style.css';
+import AdminPanel from './AdminPanel.jsx';
 
 const categories = ['Todos', 'Perfumes', 'Maquiagem', 'Acessórios', 'Cabelos', 'Skincare', 'Bolsas'];
 
@@ -60,12 +61,17 @@ function App() {
     }
   }
 
-  const products = [];
+  const [products, setProducts] = useState([]);
+  useEffect(() => {
+    fetch('/.netlify/functions/products').then((response) => response.json()).then((data) => setProducts((data.products || []).filter((item) => item.active !== false))).catch(() => setProducts([]));
+  }, []);
   const visibleProducts = useMemo(() => products.filter((item) => {
     const matchesCategory = category === 'Todos' || item.category === category;
     const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
     return matchesCategory && matchesSearch;
   }), [category, search]);
+
+  if (window.location.pathname.startsWith('/admin')) return <AdminPanel />;
 
   if (inviteStatus !== 'none') {
     return (
@@ -191,14 +197,14 @@ function App() {
             <h3>{search ? 'Não encontramos esse produto.' : 'Estamos preparando nossa seleção.'}</h3>
             <p>{search ? 'Tente buscar por outro nome ou escolha uma categoria.' : 'Em breve você encontrará aqui perfumes, maquiagem, acessórios e muito mais. Estamos organizando cada detalhe para você.'}</p>
             <button className="text-button" onClick={() => {setSearch(''); setCategory('Todos');}}>Ver todas as categorias <ArrowRight size={16}/></button>
-          </div> : <div className="product-grid">{visibleProducts.map((product) => <article key={product.id}>{product.name}</article>)}</div>}
+          </div> : <div className="product-grid">{visibleProducts.map((product) => <article className="store-product" key={product.id}>{product.image ? <img src={product.image} alt={product.name}/> : <div className="store-product-placeholder"><ShoppingBag size={25}/></div>}<div className="store-product-info"><span>{product.category}</span><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong><small>{product.stock > 0 ? 'Disponível' : 'Consulte disponibilidade'}</small></div></article>)}</div>}
         </section>
 
         <section className="quote-section" id="sobre"><span className="quote-mark">“</span><p>Não é apenas sobre o que você usa.<br/><em>É sobre como você se sente.</em></p><span className="quote-brand">VELLORA — SEU ENCANTO, SEU ESTILO.</span></section>
       </main>
 
       <footer className="footer">
-        <div className="footer-main"><a className="brand footer-brand" href="#"><span className="brand-symbol">V</span><span className="brand-word">VELLORA<small>SEU ENCANTO, SEU ESTILO.</small></span></a><p>Seu momento. Sua beleza. Seu estilo.</p><a className="social-link" href="#contato"><Instagram size={17}/> Acompanhe novidades</a></div>
+        <div className="footer-main"><a className="brand footer-brand" href="#"><span className="brand-symbol">V</span><span className="brand-word">VELLORA<small>SEU ENCANTO, SEU ESTILO.</small></span></a><p>Seu momento. Sua beleza. Seu estilo.</p><div className="footer-links"><a className="social-link" href="#contato"><Instagram size={17}/> Acompanhe novidades</a><a className="admin-footer-link" href="/admin">Área administrativa</a></div></div>
         <div className="footer-bottom"><span>© 2026 VELLORA. Todos os direitos reservados.</span><span>*Entrega grátis conforme área atendida.</span></div>
       </footer>
 
