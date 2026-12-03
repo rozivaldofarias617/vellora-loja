@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { acceptInvite, handleAuthCallback } from '@netlify/identity';
 import { createRoot } from 'react-dom/client';
 import { Search, ShoppingBag, Menu, ArrowRight, Sparkles, Heart, Instagram, MessageCircle, X } from 'lucide-react';
 import './style.css';
@@ -10,6 +11,54 @@ function App() {
   const [search, setSearch] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [inviteToken, setInviteToken] = useState('');
+  const [invitePassword, setInvitePassword] = useState('');
+  const [invitePasswordConfirm, setInvitePasswordConfirm] = useState('');
+  const [inviteStatus, setInviteStatus] = useState('checking');
+  const [inviteMessage, setInviteMessage] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    handleAuthCallback()
+      .then((result) => {
+        if (!active) return;
+        if (result?.type === 'invite' && result.token) {
+          setInviteToken(result.token);
+          setInviteStatus('ready');
+        } else {
+          setInviteStatus('none');
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setInviteStatus('error');
+          setInviteMessage('Não foi possível validar o convite. Peça um novo convite na área de usuários da Netlify.');
+        }
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function finishInvite(event) {
+    event.preventDefault();
+    if (invitePassword.length < 8) {
+      setInviteMessage('A senha precisa ter pelo menos 8 caracteres.');
+      return;
+    }
+    if (invitePassword !== invitePasswordConfirm) {
+      setInviteMessage('As senhas não são iguais. Confira e tente novamente.');
+      return;
+    }
+    setInviteStatus('saving');
+    setInviteMessage('');
+    try {
+      await acceptInvite(inviteToken, invitePassword);
+      setInviteStatus('done');
+      setInviteMessage('Convite aceito! Sua conta foi criada. Agora você já pode entrar com seu e-mail e senha.');
+    } catch (error) {
+      setInviteStatus('ready');
+      setInviteMessage(error?.message || 'Não foi possível concluir o convite. Confira o link ou solicite um novo convite.');
+    }
+  }
 
   const products = [];
   const visibleProducts = useMemo(() => products.filter((item) => {
