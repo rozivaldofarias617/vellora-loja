@@ -1,10 +1,10 @@
 import { getUser } from '@netlify/identity';
 import { getStore } from '@netlify/blobs';
 
-const store = getStore({ name: 'vellora-imagens', consistency: 'strong' });
-
 export default async (req) => {
   try {
+    // Create the store per invocation so a warm function does not retain an expired Blobs token.
+    const store = getStore({ name: 'vellora-imagens', consistency: 'strong' });
     const url = new URL(req.url);
     if (req.method === 'GET') {
       const key = url.searchParams.get('key') || '';
