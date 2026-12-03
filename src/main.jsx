@@ -5,7 +5,7 @@ import { Search, ShoppingBag, Menu, ArrowRight, Sparkles, Heart, Instagram, Mess
 import './style.css';
 import AdminPanel from './AdminPanel.jsx';
 
-const categories = ['Todos', 'Perfumes', 'Maquiagem', 'Acessórios', 'Cabelos', 'Skincare', 'Bolsas'];
+const categories = ['Todos', 'Perfumes', 'Maquiagem', 'Acessórios', 'Cabelos', 'Skincare', 'Bolsas', 'Cama e Banho'];
 
 function App() {
   const [category, setCategory] = useState('Todos');
@@ -178,7 +178,7 @@ function App() {
           <div className="section-heading"><div><span className="eyebrow">ENCONTRE O QUE COMBINA COM VOCÊ</span><h2>Explore nossas <em>categorias</em></h2></div><span className="section-index">01 — CATEGORIAS</span></div>
           <div className="category-grid">
             {[
-              ['Perfumes','01','◌'],['Maquiagem','02','✧'],['Acessórios','03','◇'],['Cabelos','04','⌁'],['Skincare','05','☼'],['Bolsas','06','▱']
+              ['Perfumes','01','◌'],['Maquiagem','02','✧'],['Acessórios','03','◇'],['Cabelos','04','⌁'],['Skincare','05','☼'],['Bolsas','06','▱'],['Cama e Banho','07','⌂']
             ].map(([name, number, symbol]) => <button key={name} className={category === name ? 'category-tile selected' : 'category-tile'} onClick={() => {setCategory(name); document.getElementById('colecao')?.scrollIntoView({behavior:'smooth'});}}>
               <span className="category-symbol">{symbol}</span><span className="category-name">{name}</span><span className="category-number">{number}</span><ArrowRight className="category-arrow" size={17}/>
             </button>)}
@@ -195,7 +195,7 @@ function App() {
             <div className="empty-icon"><ShoppingBag size={25}/></div>
             <span className="eyebrow">NOVIDADES A CAMINHO</span>
             <h3>{search ? 'Não encontramos esse produto.' : 'Estamos preparando nossa seleção.'}</h3>
-            <p>{search ? 'Tente buscar por outro nome ou escolha uma categoria.' : 'Em breve você encontrará aqui perfumes, maquiagem, acessórios e muito mais. Estamos organizando cada detalhe para você.'}</p>
+            <p>{search ? 'Tente buscar por outro nome ou escolha uma categoria.' : 'Em breve você encontrará aqui perfumes, maquiagem, acessórios, cama e banho e muito mais. Estamos organizando cada detalhe para você.'}</p>
             <button className="text-button" onClick={() => {setSearch(''); setCategory('Todos');}}>Ver todas as categorias <ArrowRight size={16}/></button>
           </div> : <div className="product-grid">{visibleProducts.map((product) => <article className="store-product" key={product.id}>{product.image ? <img src={product.image} alt={product.name}/> : <div className="store-product-placeholder"><ShoppingBag size={25}/></div>}<div className="store-product-info"><span>{product.category}</span><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong><small>{product.stock > 0 ? 'Disponível' : 'Consulte disponibilidade'}</small></div></article>)}</div>}
         </section>
