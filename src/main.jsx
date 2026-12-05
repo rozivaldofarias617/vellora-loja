@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { acceptInvite, handleAuthCallback } from '@netlify/identity';
 import { createRoot } from 'react-dom/client';
-import { Search, ShoppingBag, Menu, ArrowRight, Sparkles, Heart, Instagram, MessageCircle, X } from 'lucide-react';
+import { Search, ShoppingBag, Menu, ArrowRight, Sparkles, Heart, Instagram, MessageCircle, X, Plus, Minus, Trash2 } from 'lucide-react';
 import './style.css';
 import AdminPanel from './AdminPanel.jsx';
 
@@ -11,6 +11,11 @@ function App() {
   const [category, setCategory] = useState('Todos');
   const [search, setSearch] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
+  const [cart, setCart] = useState([]);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [sendingOrder, setSendingOrder] = useState(false);
+  const [orderError, setOrderError] = useState('');
+  const [customer, setCustomer] = useState({ name: '', phone: '', fulfillment: 'Entrega', address: '', neighborhood: '', reference: '', payment: 'Pix', notes: '' });
   const [mobileMenu, setMobileMenu] = useState(false);
   const [inviteToken, setInviteToken] = useState('');
   const [invitePassword, setInvitePassword] = useState('');
@@ -65,6 +70,39 @@ function App() {
   useEffect(() => {
     fetch('/.netlify/functions/products').then((response) => response.json()).then((data) => setProducts((data.products || []).filter((item) => item.active !== false))).catch(() => setProducts([]));
   }, []);
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
+  function addToCart(product) {
+    if (Number(product.stock) <= 0) return;
+    setCart((current) => {
+      const found = current.find((item) => item.id === product.id);
+      if (found) return current.map((item) => item.id === product.id ? { ...item, quantity: Math.min(item.quantity + 1, Number(product.stock)) } : item);
+      return [...current, { ...product, quantity: 1 }];
+    });
+    setCartOpen(true);
+  }
+  function changeQuantity(id, delta) {
+    setCart((current) => current.map((item) => item.id === id ? { ...item, quantity: Math.min(Number(item.stock), item.quantity + delta) } : item).filter((item) => item.quantity > 0));
+  }
+  async function submitOrder(event) {
+    event.preventDefault();
+    setOrderError('');
+    setSendingOrder(true);
+    const order = { customer: { ...customer, phone: customer.phone.replace(/\\D/g, '') }, items: cart.map(({ id, name, price, quantity }) => ({ id, name, price: Number(price), quantity })), total: Number(cartTotal.toFixed(2)), status: 'Novo' };
+    try {
+      const response = await fetch('/.netlify/functions/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Não foi possível registrar seu pedido.');
+      const lines = order.items.map((item) => '• ' + item.quantity + 'x ' + item.name + ' — R$ ' + (item.price * item.quantity).toFixed(2).replace('.', ',')).join('\n');
+      const message = 'Olá! Quero finalizar meu pedido na VELLORA.\n\nPedido: ' + result.orderId + '\n' + lines + '\n\nTotal: R$ ' + order.total.toFixed(2).replace('.', ',') + '\n\nNome: ' + customer.name + '\nTelefone: ' + customer.phone + '\nTipo: ' + customer.fulfillment + '\n' + (customer.fulfillment === 'Entrega' ? 'Endereço: ' + customer.address + '\nBairro: ' + customer.neighborhood + '\nReferência: ' + customer.reference + '\n' : '') + 'Pagamento: ' + customer.payment + '\nObservações: ' + (customer.notes || 'Nenhuma');
+      setCart([]);
+      setCheckoutOpen(false);
+      setCartOpen(false);
+      window.location.href = 'https://wa.me/559285918933?text=' + encodeURIComponent(message);
+    } catch (error) {
+      setOrderError(error.message || 'Erro ao enviar pedido. Tente novamente.');
+    } finally { setSendingOrder(false); }
+  }
   const visibleProducts = useMemo(() => products.filter((item) => {
     const matchesCategory = category === 'Todos' || item.category === category;
     const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
@@ -145,7 +183,7 @@ function App() {
         </nav>
         <div className="header-actions">
           <label className="search-box"><Search size={17}/><input aria-label="Buscar produtos" placeholder="Buscar produtos..." value={search} onChange={(e) => setSearch(e.target.value)}/></label>
-          <button className="icon-button bag-button" aria-label="Abrir sacola" onClick={() => setCartOpen(true)}><ShoppingBag size={21}/><span>0</span></button>
+          <button className="icon-button bag-button" aria-label="Abrir sacola" onClick={() => setCartOpen(true)}><ShoppingBag size={21}/><span>{cartCount}</span></button>
         </div>
       </header>
 
@@ -197,7 +235,7 @@ function App() {
             <h3>{search ? 'Não encontramos esse produto.' : 'Estamos preparando nossa seleção.'}</h3>
             <p>{search ? 'Tente buscar por outro nome ou escolha uma categoria.' : 'Em breve você encontrará aqui perfumes, maquiagem, acessórios, cama e banho e muito mais. Estamos organizando cada detalhe para você.'}</p>
             <button className="text-button" onClick={() => {setSearch(''); setCategory('Todos');}}>Ver todas as categorias <ArrowRight size={16}/></button>
-          </div> : <div className="product-grid">{visibleProducts.map((product) => <article className="store-product" key={product.id}>{product.image ? <img src={product.image} alt={product.name}/> : <div className="store-product-placeholder"><ShoppingBag size={25}/></div>}<div className="store-product-info"><span>{product.category}</span><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong><small>{product.stock > 0 ? 'Disponível' : 'Consulte disponibilidade'}</small></div></article>)}</div>}
+          </div> : <div className="product-grid">{visibleProducts.map((product) => <article className="store-product" key={product.id}>{product.image ? <img src={product.image} alt={product.name}/> : <div className="store-product-placeholder"><ShoppingBag size={25}/></div>}<div className="store-product-info"><span>{product.category}</span><h3>{product.name}</h3>{product.description && <p>{product.description}</p>}<strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong><small>{product.stock > 0 ? product.stock + ' disponível(is)' : 'Indisponível no momento'}</small><button className="add-cart-button" disabled={Number(product.stock) <= 0} onClick={() => addToCart(product)}><ShoppingBag size={15}/> Adicionar à sacola</button></div></article>)}</div>}
         </section>
 
         <section className="quote-section" id="sobre"><span className="quote-mark">“</span><p>Não é apenas sobre o que você usa.<br/><em>É sobre como você se sente.</em></p><span className="quote-brand">VELLORA — SEU ENCANTO, SEU ESTILO.</span></section>
@@ -208,7 +246,8 @@ function App() {
         <div className="footer-bottom"><span>© 2026 VELLORA. Todos os direitos reservados.</span><span>*Entrega grátis conforme área atendida.</span></div>
       </footer>
 
-      {cartOpen && <div className="modal-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-panel" onClick={(e) => e.stopPropagation()}><div className="cart-heading"><h2>Sua sacola</h2><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Fechar"><X/></button></div><div className="cart-empty"><ShoppingBag size={30}/><h3>Sua sacola está vazia</h3><p>Quando você escolher seus produtos, eles aparecerão aqui.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continuar explorando</button></div></aside></div>}
+      {cartOpen && <div className="modal-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-panel" onClick={(e) => e.stopPropagation()}><div className="cart-heading"><h2>Sua sacola</h2><button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Fechar"><X/></button></div>{cart.length === 0 ? <div className="cart-empty"><ShoppingBag size={30}/><h3>Sua sacola está vazia</h3><p>Quando você escolher seus produtos, eles aparecerão aqui.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continuar explorando</button></div> : <><div className="cart-items">{cart.map((item) => <div className="cart-item" key={item.id}><div className="cart-item-info"><strong>{item.name}</strong><small>R$ {Number(item.price).toFixed(2).replace('.', ',')}</small><div className="quantity-control"><button onClick={() => changeQuantity(item.id, -1)} aria-label="Diminuir"><Minus size={14}/></button><span>{item.quantity}</span><button onClick={() => changeQuantity(item.id, 1)} disabled={item.quantity >= Number(item.stock)} aria-label="Aumentar"><Plus size={14}/></button></div></div><button className="remove-item" onClick={() => setCart((current) => current.filter((p) => p.id !== item.id))} aria-label="Remover"><Trash2 size={17}/></button></div>)}</div><div className="cart-summary"><div><span>Subtotal</span><strong>R$ {cartTotal.toFixed(2).replace('.', ',')}</strong></div><small>Entrega grátis na área atendida.</small><button className="primary-button" onClick={() => {setCartOpen(false);setCheckoutOpen(true);}}>Continuar para finalização <ArrowRight size={16}/></button></div></>}</aside></div>}
+      {checkoutOpen && <div className="modal-backdrop checkout-backdrop" onClick={() => !sendingOrder && setCheckoutOpen(false)}><section className="checkout-panel" onClick={(e) => e.stopPropagation()}><div className="cart-heading"><h2>Finalizar pedido</h2><button className="icon-button" onClick={() => setCheckoutOpen(false)} aria-label="Fechar"><X/></button></div><form className="checkout-form" onSubmit={submitOrder}><p className="checkout-intro">Só mais alguns dados para enviar seu pedido à VELLORA.</p><label>Nome completo<input required value={customer.name} onChange={(e) => setCustomer({...customer,name:e.target.value})} placeholder="Seu nome"/></label><label>WhatsApp / telefone<input required type="tel" value={customer.phone} onChange={(e) => setCustomer({...customer,phone:e.target.value})} placeholder="(92) 99999-9999"/></label><fieldset><legend>Como deseja receber?</legend><label className="choice"><input type="radio" name="fulfillment" checked={customer.fulfillment === 'Entrega'} onChange={() => setCustomer({...customer,fulfillment:'Entrega'})}/> Entrega grátis*</label><label className="choice"><input type="radio" name="fulfillment" checked={customer.fulfillment === 'Retirada'} onChange={() => setCustomer({...customer,fulfillment:'Retirada'})}/> Retirar com a loja</label></fieldset>{customer.fulfillment === 'Entrega' && <><label>Endereço completo<input required value={customer.address} onChange={(e) => setCustomer({...customer,address:e.target.value})} placeholder="Rua, número e complemento"/></label><label>Bairro<input required value={customer.neighborhood} onChange={(e) => setCustomer({...customer,neighborhood:e.target.value})} placeholder="Seu bairro"/></label><label>Ponto de referência<input value={customer.reference} onChange={(e) => setCustomer({...customer,reference:e.target.value})} placeholder="Opcional"/></label></>}<fieldset><legend>Forma de pagamento</legend>{['Pix','Dinheiro','Cartão'].map((method) => <label className="choice" key={method}><input type="radio" name="payment" checked={customer.payment === method} onChange={() => setCustomer({...customer,payment:method})}/> {method}{method === 'Pix' ? ' (confirmação manual)' : ' na entrega/retirada'}</label>)}</fieldset><label>Observações<textarea value={customer.notes} onChange={(e) => setCustomer({...customer,notes:e.target.value})} placeholder="Detalhes adicionais (opcional)"/></label><div className="checkout-total"><span>Total do pedido</span><strong>R$ {cartTotal.toFixed(2).replace('.', ',')}</strong></div><small className="delivery-note">*Entrega grátis conforme área atendida. A loja confirmará disponibilidade e pagamento.</small>{orderError && <p className="order-error" role="alert">{orderError}</p>}<button className="primary-button checkout-submit" type="submit" disabled={sendingOrder}>{sendingOrder ? 'Registrando pedido...' : 'Confirmar pedido e enviar pelo WhatsApp'} <ArrowRight size={16}/></button></form></section></div>}
     </div>
   );
 }
