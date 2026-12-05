@@ -206,6 +206,28 @@ function App() {
           </div>
         </section>
 
+        {products.length > 0 && <section className="featured-strip" aria-label="Produtos em destaque">
+          <div className="featured-heading">
+            <span className="eyebrow">UM CONVITE PARA SE ENCANTAR</span>
+            <h2>Descubra nossos <em>destaques</em></h2>
+            <span className="featured-caption">PEÇAS ESCOLHIDAS COM CARINHO</span>
+          </div>
+          <div className="featured-window">
+            <div className={products.length > 1 ? "featured-track is-moving" : "featured-track"}>
+              {[...products.slice(0, 8), ...(products.length > 1 ? products.slice(0, 8) : [])].map((product, index) => <article className="featured-product" key={product.id + "-" + index}>
+                {product.image ? <img src={product.image} alt={product.name} loading="lazy"/> : <div className="featured-placeholder"><ShoppingBag size={22}/></div>}
+                <div className="featured-product-copy">
+                  <span>{product.category}</span>
+                  <h3>{product.name}</h3>
+                  <strong>R$ {Number(product.price).toFixed(2).replace('.', ',')}</strong>
+                  <button onClick={() => addToCart(product)} disabled={Number(product.stock) <= 0}>Adicionar à sacola <ArrowRight size={14}/></button>
+                </div>
+              </article>)}
+            </div>
+          </div>
+          <a className="featured-link" href="#colecao">Explorar coleção completa <ArrowRight size={15}/></a>
+        </section>}
+
         <section className="benefits">
           <div><span>✧</span><p><strong>Entrega grátis*</strong><small>Consulte nossa área de entrega</small></p></div>
           <div><span>♡</span><p><strong>Escolha com carinho</strong><small>Produtos para o seu dia a dia</small></p></div>
