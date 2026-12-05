@@ -10,6 +10,8 @@ export default function AdminPanel() {
   const [password, setPassword] = useState('');
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -25,13 +27,36 @@ export default function AdminPanel() {
     setProducts(data.products || []);
   }
 
+  async function loadOrders() {
+    setOrdersLoading(true);
+    try {
+      const response = await fetch('/.netlify/functions/orders');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Erro ao carregar pedidos.');
+      setOrders(data.orders || []);
+    } finally { setOrdersLoading(false); }
+  }
+
+  async function updateOrderStatus(orderId, status) {
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/.netlify/functions/orders', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ orderId, status }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Não foi possível atualizar o pedido.');
+      setOrders(current => current.map(order => order.orderId === orderId ? data.order : order));
+      setMessage('Status do pedido atualizado.');
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
   useEffect(() => {
     let mounted = true;
     getUser().then(async (current) => {
       if (!mounted) return;
       setUser(current);
       if (current?.roles?.includes('admin')) {
-        try { await loadProducts(); } catch (error) { setMessage(error.message); }
+        try { await Promise.all([loadProducts(), loadOrders()]); } catch (error) { setMessage(error.message); }
       }
       setLoading(false);
     }).catch(() => { if (mounted) setLoading(false); });
@@ -57,7 +82,7 @@ export default function AdminPanel() {
       if (!current?.roles?.includes('admin')) throw new Error('Permissão ainda não atualizada. Saia e entre novamente.');
       setUser(current);
       setPassword('');
-      await loadProducts();
+      await Promise.all([loadProducts(), loadOrders()]);
     } catch (error) {
       setMessage(error.message || 'Não foi possível entrar. Confira seu e-mail e senha.');
     } finally {
@@ -124,6 +149,7 @@ export default function AdminPanel() {
     await logout();
     setUser(null);
     setProducts([]);
+    setOrders([]);
     setMessage('Você saiu da administração.');
   }
 
@@ -159,6 +185,15 @@ export default function AdminPanel() {
           <button className="admin-primary add-button" onClick={startNew}><Plus size={17}/> Novo produto</button>
         </div>
         {message && <p className="admin-message">{message}</p>}
+        <div className="admin-list-heading orders-heading"><h2><Package size={19}/> Pedidos ({orders.length})</h2><button onClick={() => loadOrders()} disabled={ordersLoading}><RefreshCw size={15}/> {ordersLoading ? 'Atualizando...' : 'Atualizar pedidos'}</button></div>
+        {orders.length === 0 ? <div className="admin-empty orders-empty"><Package size={30}/><h3>Nenhum pedido recebido</h3><p>Quando um cliente finalizar uma compra, o pedido aparecerá aqui.</p></div> : <div className="admin-orders-list">{orders.map(order => <article className="admin-order" key={order.orderId}>
+          <div className="admin-order-top"><div><strong>{order.customer?.name || 'Cliente'}</strong><small>{order.orderId} · {new Date(order.createdAt).toLocaleString('pt-BR')}</small></div><select value={order.status || 'Novo'} disabled={busy} onChange={e => updateOrderStatus(order.orderId,e.target.value)}><option>Novo</option><option>Em andamento</option><option>Concluído</option><option>Cancelado</option></select></div>
+          <div className="admin-order-contact"><span>{order.customer?.phone}</span><a href={'https://wa.me/55' + String(order.customer?.phone || '').replace(/\\D/g,'')} target="_blank" rel="noreferrer">Abrir WhatsApp</a></div>
+          <div className="admin-order-items">{(order.items || []).map((item,index) => <div key={item.id || index}><span>{item.quantity}x {item.name}</span><b>R$ {(Number(item.price)*Number(item.quantity)).toFixed(2).replace('.', ',')}</b></div>)}</div>
+          <div className="admin-order-details"><span>{order.customer?.fulfillment === 'Entrega' ? 'Entrega' : 'Retirada'} · {order.customer?.payment}</span><strong>Total: R$ {Number(order.total).toFixed(2).replace('.', ',')}</strong></div>
+          {order.customer?.fulfillment === 'Entrega' && <p className="admin-order-address">{order.customer.address}, {order.customer.neighborhood}{order.customer.reference ? ' · Ref.: ' + order.customer.reference : ''}</p>}
+          {order.customer?.notes && <p className="admin-order-address">Observações: {order.customer.notes}</p>}
+        </article>)}</div>}
         {formOpen && <form className="product-form" onSubmit={saveProduct}>
           <div className="form-heading"><h2>{editing ? 'Editar produto' : 'Cadastrar produto'}</h2><button type="button" onClick={() => setFormOpen(false)}>Cancelar</button></div>
           <div className="admin-form-grid">
