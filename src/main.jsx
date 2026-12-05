@@ -88,7 +88,7 @@ function App() {
     event.preventDefault();
     setOrderError('');
     setSendingOrder(true);
-    const order = { customer: { ...customer, phone: customer.phone.replace(/\\D/g, '') }, items: cart.map(({ id, name, price, quantity }) => ({ id, name, price: Number(price), quantity })), total: Number(cartTotal.toFixed(2)), status: 'Novo' };
+    const order = { customer: { ...customer, phone: customer.phone.replace(/\D/g, '') }, items: cart.map(({ id, name, price, quantity }) => ({ id, name, price: Number(price), quantity })), total: Number(cartTotal.toFixed(2)), status: 'Novo' };
     try {
       const response = await fetch('/.netlify/functions/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(order) });
       const result = await response.json();
